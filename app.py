@@ -25,14 +25,13 @@ st.set_page_config(
 # HTML RENDERING FIX
 # ============================================================
 
+
 def render_html(content):
-    """
-    Remove Python multiline-string indentation before rendering.
-    This prevents Streamlit Markdown from interpreting HTML
-    as an indented code block.
-    """
+    """Render HTML directly instead of passing it through Markdown."""
+    import textwrap
+
     cleaned_content = textwrap.dedent(content).strip()
-    st.markdown(cleaned_content, unsafe_allow_html=True)
+    st.html(cleaned_content)
 
 
 # ============================================================
