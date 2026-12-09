@@ -1,5 +1,6 @@
 
 import secrets
+import textwrap
 
 import plotly.graph_objects as go
 import streamlit as st
@@ -10,7 +11,6 @@ from qiskit_aer import AerSimulator
 
 # ============================================================
 # QUANTUM HEIST
-# A QUANTUM CYBERSECURITY EXPERIENCE
 # ============================================================
 
 st.set_page_config(
@@ -20,11 +20,26 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
+
+# ============================================================
+# HTML RENDERING FIX
+# ============================================================
+
+def render_html(content):
+    """
+    Remove Python multiline-string indentation before rendering.
+    This prevents Streamlit Markdown from interpreting HTML
+    as an indented code block.
+    """
+    cleaned_content = textwrap.dedent(content).strip()
+    st.markdown(cleaned_content, unsafe_allow_html=True)
+
+
 # ============================================================
 # DESIGN SYSTEM
 # ============================================================
 
-st.markdown("""
+render_html("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800&display=swap');
 
@@ -274,7 +289,7 @@ div[data-testid="stExpander"] {
     }
 }
 </style>
-""", unsafe_allow_html=True)
+""")
 
 
 # ============================================================
@@ -285,25 +300,21 @@ SIMULATOR = AerSimulator()
 
 
 def create_oracle(target):
-    """Create a phase oracle that marks the target state."""
+    """Create a phase oracle marking the target state."""
 
     if len(target) != 3 or any(bit not in "01" for bit in target):
         raise ValueError("Target must be a valid 3-bit binary string.")
 
     qc = QuantumCircuit(3, name="Oracle")
 
-    # Qiskit displays measured strings as c2 c1 c0.
-    # Therefore target[2] maps to qubit 0.
     for qubit in range(3):
         if target[2 - qubit] == "0":
             qc.x(qubit)
 
-    # Multi-controlled Z operation.
     qc.h(2)
     qc.ccx(0, 1, 2)
     qc.h(2)
 
-    # Undo the X transformations.
     for qubit in range(3):
         if target[2 - qubit] == "0":
             qc.x(qubit)
@@ -340,14 +351,14 @@ def run_grover(target, shots=2048, iterations=1):
 
     qc = QuantumCircuit(3, 3)
 
-    # Step 1: Equal superposition.
+    # Create equal superposition.
     qc.h([0, 1, 2])
     qc.barrier()
 
     oracle = create_oracle(target)
     diffuser = create_diffuser()
 
-    # Step 2: Grover iterations.
+    # Apply Grover iterations.
     for _ in range(iterations):
         qc.compose(oracle, inplace=True)
         qc.barrier()
@@ -355,7 +366,7 @@ def run_grover(target, shots=2048, iterations=1):
         qc.compose(diffuser, inplace=True)
         qc.barrier()
 
-    # Step 3: Measurement.
+    # Measure all three qubits.
     qc.measure([0, 1, 2], [0, 1, 2])
 
     compiled = transpile(qc, SIMULATOR)
@@ -365,21 +376,16 @@ def run_grover(target, shots=2048, iterations=1):
         shots=shots
     ).result()
 
-    counts = result.get_counts()
-
-    return qc, counts
+    return qc, result.get_counts()
 
 
 def calculate_probabilities(counts, shots):
-    """Return probabilities for all eight possible codes."""
+    """Calculate probabilities for all eight possible codes."""
 
-    probabilities = {}
-
-    for number in range(8):
-        code = format(number, "03b")
-        probabilities[code] = counts.get(code, 0) / shots
-
-    return probabilities
+    return {
+        format(number, "03b"): counts.get(format(number, "03b"), 0) / shots
+        for number in range(8)
+    }
 
 
 # ============================================================
@@ -424,7 +430,7 @@ if "page" not in st.session_state:
 
 def show_header():
 
-    st.markdown("""
+    render_html("""
     <div style="display:flex;justify-content:space-between;
     align-items:center;flex-wrap:wrap;gap:10px;">
 
@@ -435,12 +441,12 @@ def show_header():
     </div>
 
     <div class="neon-divider"></div>
-    """, unsafe_allow_html=True)
+    """)
 
 
 def show_metric(label, value):
 
-    st.markdown(f"""
+    render_html(f"""
     <div class="metric-card">
 
         <div class="metric-caption">{label}</div>
@@ -448,16 +454,16 @@ def show_metric(label, value):
         <div class="metric-value">{value}</div>
 
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
 
 def section_heading(number, heading):
 
-    st.markdown(f"""
+    render_html(f"""
     <div class="section-title">
         {number} / {heading}
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
 
 def create_probability_chart(probabilities):
@@ -467,9 +473,14 @@ def create_probability_chart(probabilities):
 
     highest = max(values)
 
-    # Highlight the most frequently measured outcome.
     colors = [
         "#38BDF8" if value == highest else "#263D60"
+        for value in values
+    ]
+
+    border_colors = [
+        "#A78BFA" if value == highest
+        else "rgba(56,189,248,0.20)"
         for value in values
     ]
 
@@ -482,11 +493,7 @@ def create_probability_chart(probabilities):
             marker=dict(
                 color=colors,
                 line=dict(
-                    color=[
-                        "#A78BFA" if value == highest
-                        else "rgba(56,189,248,0.20)"
-                        for value in values
-                    ],
+                    color=border_colors,
                     width=1.5
                 )
             ),
@@ -562,7 +569,7 @@ def show_home():
 
     show_header()
 
-    st.markdown("""
+    render_html("""
     <div style="text-align:center;padding:65px 0 35px;">
 
         <div class="eyebrow">
@@ -591,9 +598,9 @@ def show_home():
         </div>
 
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
-    st.markdown("""
+    render_html("""
     <div class="panel" style="max-width:650px;margin:0 auto 22px;
     text-align:center;">
 
@@ -611,7 +618,7 @@ def show_home():
         </div>
 
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
     _, center, _ = st.columns([1, 1.2, 1])
 
@@ -620,12 +627,12 @@ def show_home():
             st.session_state.page = "briefing"
             st.rerun()
 
-    st.markdown("""
+    render_html("""
     <div style="text-align:center;margin-top:55px;"
          class="small-muted">
         POWERED BY QISKIT // GROVER'S SEARCH ALGORITHM
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
 
 # ============================================================
@@ -636,7 +643,7 @@ def show_briefing():
 
     show_header()
 
-    st.markdown("""
+    render_html("""
     <div class="eyebrow">OPERATIVE 001 / MISSION FILE</div>
 
     <h1 style="font-family:Orbitron;">
@@ -648,9 +655,9 @@ def show_briefing():
     </div>
 
     <div class="neon-divider"></div>
-    """, unsafe_allow_html=True)
+    """)
 
-    st.markdown("""
+    render_html("""
     <div class="panel">
 
         <div class="panel-label">MISSION BRIEFING</div>
@@ -672,7 +679,7 @@ def show_briefing():
         </div>
 
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
     section_heading("01", "ENCRYPTED ACCESS SPACE")
 
@@ -682,7 +689,7 @@ def show_briefing():
 
         with cols[i % 4]:
 
-            st.markdown(f"""
+            render_html(f"""
             <div class="code-chip">
 
                 <div class="code-number">
@@ -694,10 +701,9 @@ def show_briefing():
                 </div>
 
             </div>
-            """, unsafe_allow_html=True)
+            """)
 
-    st.markdown('<div class="neon-divider"></div>',
-                unsafe_allow_html=True)
+    render_html('<div class="neon-divider"></div>')
 
     col1, col2, col3 = st.columns(3)
 
@@ -710,8 +716,7 @@ def show_briefing():
     with col3:
         show_metric("AVAILABLE ATTEMPTS", "03")
 
-    st.markdown("<div style='height:15px'></div>",
-                unsafe_allow_html=True)
+    st.write("")
 
     if st.button("ENTER SECURITY TERMINAL  →"):
         st.session_state.page = "terminal"
@@ -762,7 +767,6 @@ def execute_attack(iterations, shots):
         )
 
     except Exception as error:
-
         st.error(f"Quantum simulation failed: {error}")
 
 
@@ -852,14 +856,13 @@ def submit_code(guess):
 
 def show_debrief():
 
-    st.markdown('<div class="neon-divider"></div>',
-                unsafe_allow_html=True)
+    render_html('<div class="neon-divider"></div>')
 
     section_heading("05", "MISSION DEBRIEF")
 
     if st.session_state.success:
 
-        st.markdown("""
+        render_html("""
         <div class="panel"
              style="border-color:rgba(74,222,128,0.5);">
 
@@ -874,11 +877,11 @@ def show_debrief():
             </div>
 
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
     else:
 
-        st.markdown("""
+        render_html("""
         <div class="panel"
              style="border-color:rgba(248,113,113,0.5);">
 
@@ -893,7 +896,7 @@ def show_debrief():
             </div>
 
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
     c1, c2, c3 = st.columns(3)
 
@@ -904,10 +907,12 @@ def show_debrief():
         show_metric("ATTEMPTS USED", st.session_state.attempts_used)
 
     with c3:
-        show_metric("GROVER ITERATIONS",
-                    st.session_state.iterations_used)
+        show_metric(
+            "GROVER ITERATIONS",
+            st.session_state.iterations_used
+        )
 
-    st.markdown(f"""
+    render_html(f"""
     <div class="panel">
 
         <div class="panel-label">TRUE ACCESS CODE</div>
@@ -921,9 +926,9 @@ def show_debrief():
         </p>
 
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
-    st.markdown("""
+    render_html("""
     <div class="panel">
 
         <div class="panel-label">QUANTUM ANALYSIS</div>
@@ -941,7 +946,7 @@ def show_debrief():
         </div>
 
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
     st.write(st.session_state.debrief)
 
@@ -958,7 +963,7 @@ def show_terminal():
 
     show_header()
 
-    st.markdown("""
+    render_html("""
     <div class="eyebrow">
         OPERATIVE 001 / LEVEL 01
     </div>
@@ -972,11 +977,7 @@ def show_terminal():
     </div>
 
     <div class="neon-divider"></div>
-    """, unsafe_allow_html=True)
-
-    # --------------------------------------------------------
-    # Top metrics
-    # --------------------------------------------------------
+    """)
 
     remaining = (
         st.session_state.max_attempts
@@ -994,12 +995,7 @@ def show_terminal():
     with c3:
         show_metric("PLAYER XP", st.session_state.xp)
 
-    st.markdown('<div class="neon-divider"></div>',
-                unsafe_allow_html=True)
-
-    # --------------------------------------------------------
-    # Attack configuration
-    # --------------------------------------------------------
+    render_html('<div class="neon-divider"></div>')
 
     section_heading("01", "QUANTUM ATTACK CONFIGURATION")
 
@@ -1007,9 +1003,9 @@ def show_terminal():
 
     with left:
 
-        st.markdown("""
+        render_html("""
         <div class="panel-label">QUANTUM ITERATIONS</div>
-        """, unsafe_allow_html=True)
+        """)
 
         iterations = st.selectbox(
             "Select Grover iterations",
@@ -1019,18 +1015,18 @@ def show_terminal():
             disabled=st.session_state.completed
         )
 
-        st.markdown("""
+        render_html("""
         <div class="small-muted">
             Controls the number of amplitude amplification
             operations performed by Grover's algorithm.
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
     with right:
 
-        st.markdown("""
+        render_html("""
         <div class="panel-label">MEASUREMENT SHOTS</div>
-        """, unsafe_allow_html=True)
+        """)
 
         shots = st.selectbox(
             "Select measurement shots",
@@ -1040,31 +1036,25 @@ def show_terminal():
             disabled=st.session_state.completed
         )
 
-        st.markdown("""
+        render_html("""
         <div class="small-muted">
             Determines how many times the circuit is executed
             to estimate the probability distribution.
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
     if st.button(
         "EXECUTE QUANTUM ATTACK  →",
         disabled=st.session_state.completed
     ):
-
         execute_attack(iterations, shots)
         st.rerun()
 
-    # --------------------------------------------------------
-    # Attack results
-    # --------------------------------------------------------
-
     if st.session_state.attack_executed:
 
-        st.markdown('<div class="neon-divider"></div>',
-                    unsafe_allow_html=True)
+        render_html('<div class="neon-divider"></div>')
 
-        st.markdown("""
+        render_html("""
         <div class="status-online">
             ● QUANTUM ATTACK EXECUTED
         </div>
@@ -1072,14 +1062,10 @@ def show_terminal():
         <div class="small-muted">
             Backend: Qiskit Aer simulator on classical hardware.
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
-        if st.session_state.message == "ACCESS DENIED":
+        if st.session_state.message.startswith("ACCESS DENIED"):
             st.warning(st.session_state.message)
-
-        # ----------------------------------------------------
-        # Probability chart
-        # ----------------------------------------------------
 
         section_heading("02", "MEASUREMENT ANALYSIS")
 
@@ -1092,10 +1078,6 @@ def show_terminal():
             use_container_width=True,
             config={"displayModeBar": False}
         )
-
-        # ----------------------------------------------------
-        # Measurement summary
-        # ----------------------------------------------------
 
         most_likely = max(
             st.session_state.probabilities,
@@ -1112,55 +1094,42 @@ def show_terminal():
             show_metric("MOST MEASURED OUTCOME", most_likely)
 
         with b:
-            show_metric("HIGHEST MEASURED PROBABILITY",
-                        f"{highest_probability:.2f}%")
-
-        with st.expander("VIEW RAW MEASUREMENT COUNTS"):
-
-            st.json(
-                dict(
-                    sorted(
-                        st.session_state.counts.items()
-                    )
-                )
+            show_metric(
+                "HIGHEST MEASURED PROBABILITY",
+                f"{highest_probability:.2f}%"
             )
 
-        # ----------------------------------------------------
-        # Quantum circuit
-        # ----------------------------------------------------
+        with st.expander("VIEW RAW MEASUREMENT COUNTS"):
+            st.json(
+                dict(sorted(st.session_state.counts.items()))
+            )
 
-        st.markdown('<div class="neon-divider"></div>',
-                    unsafe_allow_html=True)
+        render_html('<div class="neon-divider"></div>')
 
         section_heading("03", "QUANTUM CIRCUIT")
 
-        st.markdown("""
+        render_html("""
         <div class="small-muted">
             This circuit represents the quantum operations used
             to perform Grover's search.
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
         st.code(
             str(st.session_state.circuit.draw(output="text")),
             language="text"
         )
 
-        # ----------------------------------------------------
-        # Guessing terminal
-        # ----------------------------------------------------
-
-        st.markdown('<div class="neon-divider"></div>',
-                    unsafe_allow_html=True)
+        render_html('<div class="neon-divider"></div>')
 
         section_heading("04", "ENCRYPTED ACCESS TERMINAL")
 
-        st.markdown("""
+        render_html("""
         <div class="small-muted">
             Analyse the probability distribution and submit
             your suspected three-bit access code.
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
         if not st.session_state.completed:
 
@@ -1172,17 +1141,15 @@ def show_terminal():
             )
 
             if st.button("SUBMIT ACCESS CODE"):
-
                 submit_code(guess)
                 st.rerun()
 
         else:
-
             show_debrief()
 
     else:
 
-        st.markdown("""
+        render_html("""
         <div class="panel">
 
             <div class="panel-label">ATTACK STATUS</div>
@@ -1197,7 +1164,7 @@ def show_terminal():
             </p>
 
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
     if st.button("← RETURN TO MISSION BRIEFING"):
         st.session_state.page = "briefing"
@@ -1209,13 +1176,10 @@ def show_terminal():
 # ============================================================
 
 if st.session_state.page == "home":
-
     show_home()
 
 elif st.session_state.page == "briefing":
-
     show_briefing()
 
 elif st.session_state.page == "terminal":
-
     show_terminal()
